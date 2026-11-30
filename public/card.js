@@ -274,6 +274,26 @@
     getwell: ['Эрт эдгэрээрэй, чамайг бодож байна.', 'Эрүүл мэнд чинь удахгүй сайжрах болтугай.', 'Бүх зүйл сайхан болно, хүч оруулаад байна.'],
     baby: ['Хүүхэдтэй болсонд чинь чин сэтгэлээсээ баяр хүргэе!', 'Бяцхан хүүхэд чинь эрүүл энхтэй, аз жаргалтай өсөх болтугай.', 'Гэр бүлд тань шинэ жаргал ирсэнд баяртай байна.']
   };
+  // Plan chips: times and things to eat, drink or do, per occasion. The person picks a date, a time and a few chips; one line is added to the message.
+  var CHIPS = {
+    love: [['18:00', '20:00', '21:30'], ['🕯️ Оройн хоол', '🍰 Амттан', '☕ Кофе', '🚶 Алхах', '🌌 Од харах', '🎬 Кино үзэх']],
+    bday: [['12:00', '15:00', '18:00'], ['🎂 Бялуу', '🥤 Ундаа', '🍕 Пицца', '📸 Зураг авах', '🎤 Караоке', '🎁 Бэлэг нээх']],
+    letter: [['10:00', '14:00', '19:00'], ['☕ Кофе', '🍵 Цай', '✍️ Захидал бичих', '📖 Ном унших', '🎧 Хөгжим сонсох', '🌿 Алхах']],
+    cheers: [['13:00', '16:00', '19:00'], ['🍽️ Хоол', '🥤 Жүүс', '🍰 Бялуу', '🎉 Цуглах', '📸 Зураг авах', '🎶 Хөгжим']],
+    thanks: [['12:00', '14:00', '16:00'], ['🍽️ Хоол', '☕ Кофе', '🍵 Цай', '🎁 Бэлэг', '💐 Цэцэг', '🍰 Амттан']],
+    night: [['21:00', '22:00', '23:00'], ['🥛 Халуун сүү', '🍵 Цай', '📖 Ном унших', '📵 Утсаа тавих', '🎧 Тайван хөгжим', '😴 Унтах']],
+    sunny: [['08:00', '12:00', '17:00'], ['🍞 Өглөөний цай', '🥤 Жүүс', '💧 Ус', '🚶 Алхах', '🧘 Дасгал', '☕ Кофе']],
+    gift: [['15:00', '16:00', '19:00'], ['🎁 Бэлэг гардуулах', '☕ Кофе', '🍵 Цай', '🍰 Амттан', '🍽️ Оройн хоол', '📸 Зураг авах']],
+    tsagaan: [['06:00', '12:00', '14:00'], ['🤝 Золгох', '🥟 Бууз', '🍞 Ул боов', '🧀 Ааруул', '🥛 Сүүтэй цай', '🍲 Шөл']],
+    newyear: [['20:00', '23:00', '00:00'], ['🍽️ Оройн хоол', '🥂 Шампан', '🥤 Жүүс', '🎆 Салют харах', '🎄 Гацуур чимэх', '🎶 Бүжиглэх']],
+    wedding: [['12:00', '14:00', '18:00'], ['💒 Ёслол', '🍽️ Хуримын хоол', '🎂 Бялуу', '🥂 Хундага өргөх', '📸 Зураг авах', '💃 Бүжиглэх']],
+    graduation: [['11:00', '14:00', '17:00'], ['🎓 Зураг авах', '🍽️ Хоол', '🥤 Жүүс', '🍰 Бялуу', '🥂 Хундага', '🎉 Цуглах']],
+    mother: [['10:00', '13:00', '17:00'], ['☕ Кофе', '🍵 Цай', '🍲 Дуртай хоол', '🍰 Амттан', '💐 Цэцэг', '🚶 Алхах']],
+    friend: [['15:00', '18:00', '20:00'], ['☕ Кофе', '🧋 Бабл ти', '🍕 Пицца', '🍣 Суши', '🎬 Кино үзэх', '🎮 Тоглоом']],
+    getwell: [['10:00', '13:00', '16:00'], ['🍵 Халуун цай', '💧 Ус', '🍲 Шөл', '🍎 Жимс', '📖 Ном', '😴 Амрах']],
+    baby: [['11:00', '14:00', '16:00'], ['🍲 Тэжээллэг хоол', '🍵 Цай', '🥤 Жүүс', '🍰 Амттан', '📸 Зураг авах', '🧸 Тоглох']]
+  };
+
   (function () {
     if (!g.document) return;
     var ta = g.document.getElementById('message'), tiles = g.document.getElementById('types');
@@ -286,7 +306,14 @@
       '.sc-sug[open] summary::after{content:" ▴"}' +
       '.sc-sug .sc-list{display:flex;flex-direction:column;gap:8px;padding:0 0 12px}' +
       '.sc-sug .sc-pick{font:inherit;font-size:.92rem;text-align:left;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;overflow-wrap:anywhere}' +
-      '.sc-sug .sc-pick:hover{border-color:var(--accent)}';
+      '.sc-sug .sc-pick:hover{border-color:var(--accent)}' +
+      '.sc-plan{display:flex;flex-direction:column;gap:10px;padding:0 0 12px}' +
+      '.sc-plan label{font-size:.85rem;font-weight:700;display:flex;flex-direction:column;gap:6px}' +
+      '.sc-plan input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);min-width:0;max-width:100%}' +
+      '.sc-chips{display:flex;flex-wrap:wrap;gap:8px}' +
+      '.sc-chip{font:inherit;font-size:.92rem;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer}' +
+      '.sc-chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}' +
+      '.sc-add{font:inherit;font-weight:700;color:#fff;background:var(--accent);border:0;border-radius:999px;padding:11px 16px;cursor:pointer}';
     g.document.head.appendChild(st);
     var wrap = g.document.createElement('details');
     wrap.className = 'sc-sug';
@@ -297,6 +324,18 @@
     wrap.appendChild(sum); wrap.appendChild(list);
     var field = ta.parentNode;
     field.parentNode.insertBefore(wrap, field.nextSibling);
+    var wrap2 = g.document.createElement('details');
+    wrap2.className = 'sc-sug';
+    var sum2 = g.document.createElement('summary');
+    sum2.textContent = 'Тэмдэглэх санал (өдөр, цаг, юу идэж уух)';
+    var note2 = g.document.createElement('p');
+    note2.className = 'note';
+    note2.style.margin = '0 0 8px';
+    note2.textContent = 'Өдөр, цаг, юу хийхээ сонгоод «Зурваст нэмэх» дарна.';
+    var list2 = g.document.createElement('div');
+    list2.className = 'sc-plan';
+    wrap2.appendChild(sum2); wrap2.appendChild(note2); wrap2.appendChild(list2);
+    wrap.parentNode.insertBefore(wrap2, wrap.nextSibling);
     var current = '';
     function currentKey() {
       var on = tiles.querySelector('[aria-pressed="true"] .tile-name');
@@ -309,6 +348,7 @@
       if (k === current) return;
       current = k;
       list.textContent = '';
+      list2.textContent = '';
       (SUGGEST[k] || []).forEach(function (txt) {
         var b = g.document.createElement('button');
         b.type = 'button'; b.className = 'sc-pick'; b.textContent = txt;
@@ -320,6 +360,56 @@
         });
         list.appendChild(b);
       });
+      var cfg = CHIPS[k] || CHIPS.love, pickTime = '', picked = [];
+      function mk(tag, cls, txt) { var e = g.document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; }
+      function field2(label, input) { var l = mk('label', '', label); l.appendChild(input); return l; }
+      var date = mk('input'); date.type = 'date';
+      list2.appendChild(field2('Хэзээ вэ? (өдөр)', date));
+      var tl = mk('div', 'sc-chips'), other = mk('input'); other.type = 'time';
+      var tbtns = [];
+      function setTime(v, btn) {
+        pickTime = v;
+        tbtns.forEach(function (t) { t.setAttribute('aria-pressed', t === btn ? 'true' : 'false'); });
+        if (btn) other.value = '';
+      }
+      cfg[0].forEach(function (tm) {
+        var b = mk('button', 'sc-chip', tm); b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+        b.addEventListener('click', function () { setTime(b.getAttribute('aria-pressed') === 'true' ? '' : tm, b.getAttribute('aria-pressed') === 'true' ? null : b); });
+        tbtns.push(b); tl.appendChild(b);
+      });
+      other.addEventListener('input', function () { setTime(other.value, null); });
+      var tw = mk('div', 'sc-plan'); tw.style.padding = '0';
+      tw.appendChild(mk('span', '', 'Хэдэн цагт уулзах вэ?')); tw.firstChild.style.cssText = 'font-size:.85rem;font-weight:700';
+      tw.appendChild(tl); tw.appendChild(field2('Эсвэл өөр цаг', other));
+      list2.appendChild(tw);
+      var iw = mk('div', 'sc-plan'); iw.style.padding = '0';
+      iw.appendChild(mk('span', '', 'Юу идэж, уух, хийх вэ?')); iw.firstChild.style.cssText = 'font-size:.85rem;font-weight:700';
+      var il = mk('div', 'sc-chips');
+      cfg[1].forEach(function (it) {
+        var b = mk('button', 'sc-chip', it); b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+        b.addEventListener('click', function () {
+          var on = b.getAttribute('aria-pressed') !== 'true';
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          if (on) picked.push(it); else picked = picked.filter(function (p) { return p !== it; });
+        });
+        il.appendChild(b);
+      });
+      iw.appendChild(il); list2.appendChild(iw);
+      var add = mk('button', 'sc-add', 'Зурваст нэмэх'); add.type = 'button';
+      add.addEventListener('click', function () {
+        var when = [date.value, pickTime].filter(Boolean).join(' · ');
+        var what = picked.join(' • ');
+        var line = when && what ? when + ' — ' + what : (when || what);
+        if (!line) { note2.textContent = 'Өдөр, цаг эсвэл юм сонгоно уу.'; return; }
+        var max = ta.maxLength > 0 ? ta.maxLength : 300;
+        var cur = ta.value.trim();
+        var next = cur ? cur + '\n' + line : line;
+        if (next.length > max) { note2.textContent = 'Зурвас дүүрлээ (' + max + ' тэмдэгт). Заримыг нь устгаад дахин оролдоно уу.'; return; }
+        note2.textContent = 'Нэмэгдлээ. Хүсвэл дахин нэмж болно.';
+        ta.value = next;
+        ta.dispatchEvent(new g.Event('input', { bubbles: true }));
+      });
+      list2.appendChild(add);
     }
     new g.MutationObserver(fill).observe(tiles, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
     fill();
