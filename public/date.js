@@ -69,6 +69,12 @@
       'DTSTAMP:' + new Date().toISOString().replace(/[-:]|\.\d{3}/g, ''), 'DTSTART:' + s, 'DTEND:' + e,
       'SUMMARY:' + esc('Болзоо: ' + d.from + ' ♥ ' + d.to), 'DESCRIPTION:' + esc(r.items.join(' • ')), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   }
+  function gcal(d, r) {
+    var start = new Date(r.date + 'T' + r.time + ':00'), end = new Date(start.getTime() + 2 * 3600 * 1000);
+    var f = function (x) { return x.getFullYear() + pad(x.getMonth() + 1) + pad(x.getDate()) + 'T' + pad(x.getHours()) + pad(x.getMinutes()) + '00'; };
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('Болзоо: ' + d.from + ' ♥ ' + d.to) +
+      '&dates=' + f(start) + '/' + f(end) + '&details=' + encodeURIComponent(r.items.join(' • '));
+  }
   function summaryText(d, r) {
     return 'Болзоо товлогдлоо ❤\n' + niceDate(r.date) + ' · ' + r.time + (r.items.length ? '\n' + r.items.join(' • ') : '') + '\n' + d.from + ' ♥ ' + d.to;
   }
@@ -87,11 +93,12 @@
     var note = el('div', 'status', isOwner ? '' : 'Хариу илгээгчид очлоо.');
     note.setAttribute('role', 'status');
     var row = el('div', 'dt-row');
-    row.appendChild(button('Календарьт нэмэх', '', function () {
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([ics(d, r)], { type: 'text/calendar' }));
-      a.download = 'bolzoo.ics'; document.body.appendChild(a); a.click(); a.remove();
-    }));
+    var gl = el('a', 'btn', 'Google календарьт нэмэх');
+    gl.href = gcal(d, r); gl.target = '_blank'; gl.rel = 'noopener noreferrer';
+    row.appendChild(gl);
+    var ic = el('a', 'btn ghost', 'Утасны календарь (.ics)');
+    ic.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics(d, r)); ic.download = 'bolzoo.ics';
+    row.appendChild(ic);
     row.appendChild(button('Хуулах', 'ghost', function () { copy(summaryText(d, r), note); }));
     if (navigator.share) row.appendChild(button('Хуваалцах', 'ghost', function () { navigator.share({ text: summaryText(d, r) }).catch(function () {}); }));
     app.appendChild(row); app.appendChild(note);
