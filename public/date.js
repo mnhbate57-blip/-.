@@ -9,7 +9,11 @@
   var ITEMS = ['🍣 Суши', '🍝 Паста', '🍕 Пицца', '🥟 Бууз', '🥩 Шарсан мах', '☕ Кофе', '🧋 Бабл ти', '🍰 Амттан', '🍵 Цай', '🎬 Кино', '🚶 Алхах'];
 
   var st = document.createElement('style');
-  st.textContent = '.dt-card{gap:16px}' +
+  st.textContent = '.wrap{position:relative;z-index:1}' +
+    '.dt-card{gap:14px;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:26px 22px;max-width:480px;margin:0 auto;box-shadow:0 18px 50px rgba(60,20,40,.18);position:relative}' +
+    '.dt-hero{font-size:3.2rem;line-height:1;animation:dtBob 2.6s ease-in-out infinite}' +
+    '@keyframes dtBob{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-8px) rotate(4deg)}}' +
+    '@media (prefers-reduced-motion:reduce){.dt-hero{animation:none}}' +
     '.dt-card h2{font-size:1.5rem;margin:0;text-wrap:balance}' +
     '.dt-pair{font-size:.95rem;color:var(--muted);margin:0}' +
     '.dt-card .dt-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}' +
@@ -24,6 +28,11 @@
     '.dt-conf i{position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;animation:dtFall linear forwards}' +
     '@keyframes dtFall{to{transform:translateY(105vh) rotate(540deg);opacity:.9}}';
   document.head.appendChild(st);
+
+  var bg = window.FX ? FX.bg() : null;
+  if (window.FX) FX.button();
+  function snd(n) { if (window.FX) FX.play(n); }
+  function note(i) { if (window.FX) FX.note(i); }
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function clear() { app.textContent = ''; }
@@ -55,7 +64,7 @@
     var s = r.date.replace(/-/g, '') + 'T' + r.time.replace(':', '') + '00';
     var end = new Date(r.date + 'T' + r.time + ':00'); end.setHours(end.getHours() + 2);
     var e = end.getFullYear() + pad(end.getMonth() + 1) + pad(end.getDate()) + 'T' + pad(end.getHours()) + pad(end.getMinutes()) + '00';
-    var esc = function (t) { return String(t).replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n'); };
+    var esc = function (t) { return String(t).replace(/[\;,]/g, '\\$&').replace(/\n/g, '\\n'); };
     return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Setgeliin shuudan//MN', 'BEGIN:VEVENT', 'UID:' + id + '@setgeliin-shuudan',
       'DTSTAMP:' + new Date().toISOString().replace(/[-:]|\.\d{3}/g, ''), 'DTSTART:' + s, 'DTEND:' + e,
       'SUMMARY:' + esc('Болзоо: ' + d.from + ' ♥ ' + d.to), 'DESCRIPTION:' + esc(r.items.join(' • ')), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
@@ -66,6 +75,9 @@
 
   function result(d, r) {
     clear();
+    if (bg) { bg.setTime(r.time); bg.setItems(r.items); bg.burst(); }
+    snd('success');
+    app.appendChild(el('div', 'dt-hero', '🥂'));
     app.appendChild(el('h2', '', isOwner ? d.to + ' хариу өглөө ❤' : 'Болзоо товлогдлоо ❤'));
     var sum = el('div', 'dt-sum');
     sum.appendChild(el('b', '', niceDate(r.date) + ' · ' + r.time));
@@ -90,11 +102,11 @@
   /* ---- guest steps ---- */
   function guest(d) {
     var pick = { date: '', time: '', items: [] };
-    function head(title) { clear(); app.appendChild(el('p', 'dt-pair', d.from + ' ♥ ' + d.to)); app.appendChild(el('h2', '', title)); }
+    function head(title, emoji) { clear(); app.appendChild(el('div', 'dt-hero', emoji || '💌')); app.appendChild(el('p', 'dt-pair', d.from + ' ♥ ' + d.to)); app.appendChild(el('h2', '', title)); }
     function nav(back, nextText, next, status) {
       var row = el('div', 'dt-row');
       if (back) row.appendChild(button('← Буцах', 'ghost', back));
-      row.appendChild(button(nextText, '', next));
+      row.appendChild(button(nextText, '', function () { snd('next'); next(); }));
       app.appendChild(status); app.appendChild(row);
     }
     function statusEl() { var s = el('div', 'status'); s.setAttribute('role', 'status'); return s; }
@@ -106,8 +118,8 @@
       nav(null, 'Үргэлжлүүлэх', stepDate, s);
     }
     function stepDate() {
-      head('Хэзээ завтай вэ?');
-      var inp = el('input'); inp.type = 'date'; inp.min = today(); inp.value = pick.date; inp.setAttribute('aria-label', 'Болзох өдөр');
+      head('Хэзээ завтай вэ?', '📅');
+      var inp = el('input'); inp.type = 'date'; inp.min = today(); inp.value = pick.date; inp.setAttribute('aria-label', 'Болзох өдөр'); inp.addEventListener('change', function () { snd('pick'); });
       var w = el('div', 'dt-row'); w.appendChild(inp); app.appendChild(w);
       var s = statusEl();
       nav(intro, 'Үргэлжлүүлэх', function () {
@@ -116,15 +128,16 @@
       }, s);
     }
     function stepTime() {
-      head('Хэдэн цагт уулзах вэ?');
+      head('Хэдэн цагт уулзах вэ?', '🕖');
+      if (bg) bg.setTime(pick.time);
       var chips = el('div', 'dt-chips'), other = el('input'), btns = [];
       other.type = 'time'; other.setAttribute('aria-label', 'Өөр цаг'); other.value = TIMES.indexOf(pick.time) < 0 ? pick.time : '';
       TIMES.forEach(function (t) {
         var b = el('button', 'dt-chip', t); b.type = 'button'; b.setAttribute('aria-pressed', pick.time === t ? 'true' : 'false');
-        b.addEventListener('click', function () { pick.time = t; other.value = ''; btns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); });
+        b.addEventListener('click', function () { pick.time = t; other.value = ''; if (bg) bg.setTime(t); note(TIMES.indexOf(t) * 2); btns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); });
         btns.push(b); chips.appendChild(b);
       });
-      other.addEventListener('input', function () { pick.time = other.value; btns.forEach(function (x) { x.setAttribute('aria-pressed', 'false'); }); });
+      other.addEventListener('input', function () { pick.time = other.value; if (bg) bg.setTime(other.value); btns.forEach(function (x) { x.setAttribute('aria-pressed', 'false'); }); });
       app.appendChild(chips);
       app.appendChild(el('span', 'note', 'Эсвэл өөр цаг (цаг, минутаар)'));
       var w = el('div', 'dt-row'); w.appendChild(other); app.appendChild(w);
@@ -135,7 +148,8 @@
       }, s);
     }
     function stepItems() {
-      head('Юу идэж, уух вэ?');
+      head('Юу идэж, уух вэ?', '🍽️');
+      if (bg) bg.setItems(pick.items);
       var chips = el('div', 'dt-chips');
       ITEMS.forEach(function (it) {
         var b = el('button', 'dt-chip', it); b.type = 'button'; b.setAttribute('aria-pressed', pick.items.indexOf(it) >= 0 ? 'true' : 'false');
@@ -143,6 +157,7 @@
           var i = pick.items.indexOf(it);
           if (i >= 0) pick.items.splice(i, 1); else if (pick.items.length < 8) pick.items.push(it);
           b.setAttribute('aria-pressed', i >= 0 ? 'false' : 'true');
+          note(ITEMS.indexOf(it)); if (bg) bg.setItems(pick.items);
         });
         chips.appendChild(b);
       });
