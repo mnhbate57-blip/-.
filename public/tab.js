@@ -1,0 +1,111 @@
+/* Home page: three tabs (write a card, get letters by link, propose a date) and the date-invitation form. */
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tabs [data-tab]'));
+  if (!tabs.length) return;
+  var compose = ['view-compose', 'view-pay', 'view-done'];
+  var panels = { card: compose, box: ['box-promo'], date: ['view-date'] };
+  var lastCompose = 'view-compose', current = '';
+
+  function visible(id) { var e = $(id); return e && !e.hidden; }
+  function show(name, scroll) {
+    if (!panels[name]) name = 'card';
+    if (current === 'card') { for (var i = 0; i < compose.length; i++) if (visible(compose[i])) { lastCompose = compose[i]; break; } }
+    current = name;
+    ['view-compose', 'view-pay', 'view-done', 'box-promo', 'view-date'].forEach(function (id) { if ($(id)) $(id).hidden = true; });
+    if (name === 'card') $(lastCompose).hidden = false; else $(panels[name][0]).hidden = false;
+    tabs.forEach(function (t) {
+      var on = t.getAttribute('data-tab') === name;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+    });
+    if (name === 'date') loadMine();
+    if (scroll) { var bar = document.querySelector('.tabs'); if (bar && bar.scrollIntoView) bar.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () {
+      var n = t.getAttribute('data-tab');
+      try { history.replaceState(null, '', n === 'card' ? location.pathname : '#tab-' + n); } catch (e) {}
+      show(n, false);
+    });
+    t.addEventListener('keydown', function (ev) {
+      var d = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
+      if (!d) return;
+      var nt = tabs[(i + d + tabs.length) % tabs.length]; nt.focus(); nt.click(); ev.preventDefault();
+    });
+  });
+  function fromHash(scroll) {
+    var h = location.hash;
+    show(h === '#tab-box' ? 'box' : h === '#tab-date' ? 'date' : 'card', scroll);
+  }
+  window.addEventListener('hashchange', function () { fromHash(true); });
+  fromHash(false);
+
+  /* ---- date invitation form ---- */
+  var KEY = 'ss_dates';
+  function readMine() { try { var a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function saveMine(a) { try { localStorage.setItem(KEY, JSON.stringify(a.slice(0, 8))); } catch (e) {} }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  function loadMine() {
+    var box = $('date-mine'); if (!box) return;
+    var mine = readMine().filter(function (m) { return /^[a-f0-9]{32}$/.test(m.k); });
+    box.textContent = '';
+    if (!mine.length) return;
+    box.appendChild(el('span', 'legend', 'Миний илгээсэн саналууд'));
+    mine.forEach(function (m) {
+      var a = el('a', 'btn ghost', (m.to || 'Санал') + ' — шалгаж байна…');
+      a.href = '/d/' + m.k; box.appendChild(a);
+      fetch('/api/dates/owner/' + m.k, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        if (!d) { a.textContent = (m.to || 'Санал') + ' — олдсонгүй'; return; }
+        a.textContent = d.to + (d.reply ? ' — хариу ирсэн ✓' : ' — хариу хүлээж байна');
+        if (d.reply) a.className = 'btn';
+      }).catch(function () { a.textContent = (m.to || 'Санал') + ' — харах'; });
+    });
+  }
+
+  var form = $('date-form');
+  if (!form) return;
+  var busy = false;
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var st = $('date-status');
+    var to = $('dt-to').value.trim(), from = $('dt-from').value.trim(), note = $('dt-note').value.trim();
+    if (!to) { st.textContent = 'Хэнд илгээхээ бичнэ үү.'; st.className = 'status bad'; return; }
+    if (busy) return;
+    busy = true; $('date-btn').disabled = true; st.textContent = 'Үүсгэж байна…'; st.className = 'status';
+    fetch('/api/dates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: to, from: from, note: note }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+      .then(function (r) {
+        if (!r.ok) { st.textContent = (r.body && r.body.error) || 'Алдаа гарлаа.'; st.className = 'status bad'; return; }
+        var mine = readMine(); mine.unshift({ k: r.body.ownerKey, id: r.body.id, to: to }); saveMine(mine);
+        st.textContent = ''; showResult(r.body, to);
+      })
+      .catch(function () { st.textContent = 'Сервертэй холбогдож чадсангүй.'; st.className = 'status bad'; })
+      .then(function () { busy = false; $('date-btn').disabled = false; });
+  });
+  function showResult(b, to) {
+    var out = $('date-result'), link = location.origin + '/d/' + b.id;
+    out.textContent = ''; out.hidden = false;
+    out.appendChild(el('b', '', 'Санал бэлэн боллоо ❤'));
+    out.appendChild(el('span', 'note', to + '-д доорх холбоосыг илгээнэ үү. Тэр өдөр, цаг, юу идэж уухаа сонгоно.'));
+    var row = el('div', 'linkbox'), inp = el('input'); inp.readOnly = true; inp.value = link; inp.setAttribute('aria-label', 'Илгээх холбоос');
+    var note = el('div', 'status'); note.setAttribute('role', 'status');
+    var cp = el('button', 'btn', 'Хуулах'); cp.type = 'button';
+    cp.addEventListener('click', function () {
+      try { navigator.clipboard.writeText(link).then(function () { note.textContent = 'Хуулагдлаа.'; }, function () { inp.select(); note.textContent = 'Гараар хуулна уу.'; }); } catch (e) { inp.select(); note.textContent = 'Гараар хуулна уу.'; }
+    });
+    row.appendChild(inp); row.appendChild(cp); out.appendChild(row);
+    var acts = el('div', 'sent-actions');
+    if (navigator.share) {
+      var sh = el('button', 'btn ghost', 'Хуваалцах'); sh.type = 'button';
+      sh.addEventListener('click', function () { navigator.share({ title: 'Болзооны санал', url: link }).catch(function () {}); });
+      acts.appendChild(sh);
+    }
+    var own = el('a', 'btn ghost', 'Хариуг харах'); own.href = '/d/' + b.ownerKey; acts.appendChild(own);
+    out.appendChild(acts); out.appendChild(note);
+    out.appendChild(el('span', 'note', 'Хариуг харах холбоосыг хадгалсан. Энэ төхөөрөмж дээр «Болзооны санал» таб-аас дахин орж харна.'));
+    loadMine();
+  }
+})();
