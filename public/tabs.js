@@ -98,11 +98,33 @@
     });
     row.appendChild(inp); row.appendChild(cp); out.appendChild(row);
     var acts = el('div', 'sent-actions');
+    var text = 'Танд болзооны санал ирлээ ❤ ' + link;
+    function copyLink() { try { navigator.clipboard.writeText(link); } catch (e) { inp.select(); } }
+    // Opens an app by its own address; if the phone stays on this page, falls back to the website.
+    function openApp(scheme, web, msg) {
+      copyLink(); note.textContent = msg; note.className = 'status good';
+      var t0 = Date.now();
+      window.location.href = scheme;
+      setTimeout(function () { if (!document.hidden && Date.now() - t0 < 2500) window.open(web, '_blank', 'noopener'); }, 1300);
+    }
     if (navigator.share) {
-      var sh = el('button', 'btn ghost', 'Хуваалцах'); sh.type = 'button';
-      sh.addEventListener('click', function () { navigator.share({ title: 'Болзооны санал', url: link }).catch(function () {}); });
+      var sh = el('button', 'btn', 'Илгээх'); sh.type = 'button';
+      sh.addEventListener('click', function () { navigator.share({ title: 'Болзооны санал', text: 'Танд болзооны санал ирлээ ❤', url: link }).catch(function () {}); });
       acts.appendChild(sh);
     }
+    [
+      ['Facebook', 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(link), null],
+      ['Messenger', 'https://www.messenger.com/', function () { openApp('fb-messenger://share/?link=' + encodeURIComponent(link), 'https://www.messenger.com/', 'Холбоос хуулагдлаа. Messenger дээр чат руу буулгаж илгээнэ үү.'); }],
+      ['Instagram', 'https://www.instagram.com/direct/inbox/', function () { openApp('instagram://app', 'https://www.instagram.com/direct/inbox/', 'Холбоос хуулагдлаа. Instagram дээр чат руу буулгаж илгээнэ үү.'); }],
+      ['Viber', 'viber://forward?text=' + encodeURIComponent(text), null],
+      ['Telegram', 'https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent('Танд болзооны санал ирлээ ❤'), null],
+      ['SMS', 'sms:?&body=' + encodeURIComponent(text), null]
+    ].forEach(function (x) {
+      var a = el('a', 'btn ghost', x[0]);
+      a.href = x[1]; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      if (x[2]) a.addEventListener('click', function (ev) { ev.preventDefault(); x[2](); });
+      acts.appendChild(a);
+    });
     var own = el('a', 'btn ghost', 'Хариуг харах'); own.href = '/d/' + b.ownerKey; acts.appendChild(own);
     out.appendChild(acts); out.appendChild(note);
     out.appendChild(el('span', 'note', 'Хариуг харах холбоосыг хадгалсан. Энэ төхөөрөмж дээр «Болзооны санал» таб-аас дахин орж харна.'));
