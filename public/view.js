@@ -45,6 +45,19 @@
     }
   }
 
+  // A little tune for each occasion when the envelope opens. Phones block sound until the first tap, so a small button appears if needed.
+  function playOpen(card) {
+    if (!window.FX) return;
+    var name = 'open:' + (card.type || 'love');
+    FX.play(name).then(function (ok) {
+      if (ok || !FX.enabled() || document.getElementById('snd-open')) return;
+      var b = el('button', 'btn ghost', '🔊 Дуутай болгох');
+      b.id = 'snd-open'; b.type = 'button';
+      b.addEventListener('click', function () { b.remove(); FX.play(name); });
+      cta.insertBefore(b, cta.firstChild);
+    });
+  }
+
   function showCard(card) {
     stage.textContent = '';
     var wrap = el('div', 'reveal');
@@ -100,8 +113,9 @@
     function openIt() {
       if (opened) return;
       opened = true; clearTimeout(auto);
-      if (reduce) { showCard(card); return; }
+      if (reduce) { showCard(card); playOpen(card); return; }
       env.classList.add('open');
+      playOpen(card);
       setTimeout(burst, 500);
       setTimeout(function () { box.classList.add('leave'); }, 1350);
       setTimeout(function () { showCard(card); }, 1750);
@@ -116,6 +130,7 @@
     card.videoSrc = SC.videoUrl(m[1], card.video);
     theme(card);
     cta.hidden = false;
+    if (window.FX) FX.button();
     // Every card arrives in an envelope that opens by itself (or on tap).
     if (reduce) showCard(card); else envelope(card);
   }).catch(function () { fail('Мэндчилгээ олдсонгүй. Холбоосыг бүтнээр нь хуулсан эсэхээ шалгана уу.'); });
