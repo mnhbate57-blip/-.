@@ -28,6 +28,14 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Comfortaa:wght@500;700&family=Lora:ital,wght@0,500;0,600;1,500;1,600&family=Nunito:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/box.css">
+<style>
+.tabs{display:flex;gap:6px;padding:5px;background:var(--soft);border:1px solid var(--line);border-radius:14px;position:sticky;top:8px;z-index:20}
+.tabs button{flex:1;min-width:0;font:inherit;font-weight:700;font-size:.92rem;color:var(--muted);background:transparent;border:0;border-radius:10px;padding:11px 6px;cursor:pointer;line-height:1.2}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-fg);box-shadow:0 4px 12px rgba(0,0,0,.15)}
+.date-form{display:flex;flex-direction:column;gap:14px}
+.date-out{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.date-mine{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+</style>
 </head>
 <body>
 <main class="wrap">
@@ -47,7 +55,13 @@
     <a class="btn hero-cta" href="#compose-title">Карт бичиж эхлэх</a>
   </header>
 
-  <section class="panel box-promo" id="box-promo" aria-labelledby="box-title">
+  <nav class="tabs" role="tablist" aria-label="Сонгох">
+    <button type="button" role="tab" data-tab="card" aria-selected="true">Карт бичих</button>
+    <button type="button" role="tab" data-tab="box" aria-selected="false">Надад бичүүлэх</button>
+    <button type="button" role="tab" data-tab="date" aria-selected="false">Болзооны санал</button>
+  </nav>
+
+  <section class="panel box-promo" id="box-promo" hidden aria-labelledby="box-title">
     <h2 id="box-title">Өөрийн шуудангийн хайрцаг үүсгэх</h2>
     <p class="note">Бүртгэл шаардахгүй. Нэрээ бичээд холбоос аваарай. Түүнийг стори, чат дээрээ тавихад хэн ч танд мэндчилгээ бичиж илгээнэ. Та дараа нь нууц холбоосоороо орж уншина.</p>
     <form class="box-form" id="box-form" novalidate>
@@ -127,6 +141,25 @@
     </div>
   </section>
 
+  <section class="panel" id="view-date" hidden aria-labelledby="date-title">
+    <h2 id="date-title">Болзооны санал тавих</h2>
+    <p class="note">Хайртай хүндээ санал илгээ. Тэр өдөр, цаг, юу идэж уухаа сонгоод хариулна. Хариуг та шууд харна.</p>
+    <form class="date-form" id="date-form" novalidate>
+      <div class="row2">
+        <div class="field"><label for="dt-to">Хэнд</label><input type="text" id="dt-to" maxlength="60" placeholder="Хайртай хүн" autocomplete="off"></div>
+        <div class="field"><label for="dt-from">Хэнээс</label><input type="text" id="dt-from" maxlength="60" placeholder="Таны нэр" autocomplete="nickname"></div>
+      </div>
+      <div class="field">
+        <label for="dt-note">Зурвас (заавал биш)</label>
+        <textarea id="dt-note" maxlength="200" placeholder="Чамтай болзохыг хүсэж байна. Хэзээ завтай вэ?"></textarea>
+      </div>
+      <div class="status" id="date-status" role="status"></div>
+      <div><button type="submit" class="btn" id="date-btn">Санал үүсгэх</button></div>
+    </form>
+    <div class="date-out" id="date-result" hidden></div>
+    <div class="date-mine" id="date-mine"></div>
+  </section>
+
   <section id="view-pay" class="pay-grid" hidden aria-labelledby="pay-title">
     <div class="panel qrbox">
       <h2 id="pay-title">Төлбөр төлөх</h2>
@@ -165,5 +198,6 @@
 <script src="/card.js"></script>
 <script src="/app.js"></script>
 <script src="/start.js"></script>
+<script src="/tabs.js"></script>
 </body>
 </html>
