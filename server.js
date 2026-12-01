@@ -598,9 +598,12 @@ const server = http.createServer((req, res) => {
 });
 
 if (require.main === module) {
-  server.listen(config.port, () => {
-    console.log('Setgeliin shuudan on :' + config.port + ' provider=' + provider.name + ' price=' + config.price);
-    if (!config.adminKey) console.log('ADMIN_KEY is empty: the admin orders list is disabled.');
+  // Wait until the cloud copy (if configured) is loaded, so the first visitor never sees an empty site.
+  Promise.all([store.ready, mailboxes.ready, dates.ready]).then(() => {
+    server.listen(config.port, () => {
+      console.log('Setgeliin shuudan on :' + config.port + ' provider=' + provider.name + ' price=' + config.price);
+      if (!config.adminKey) console.log('ADMIN_KEY is empty: the admin orders list is disabled.');
+    });
   });
 }
 
