@@ -22,6 +22,18 @@ const store = createStore(config.dataFile);
 // Mailboxes need no account: a public id to receive cards, a secret key to read them. The key is kept in the record's cardId slot so the same store code can look it up.
 const mailboxes = createStore(path.join(path.dirname(config.dataFile), 'mailboxes.json'));
 const MAILBOX_MAX_MESSAGES = 500;
+// Date invitations: a public id the guest opens, a secret key only the sender knows. The guest answers once.
+const dates = createStore(path.join(path.dirname(config.dataFile), 'dates.json'));
+const DATE_MAX = 20000;
+function cleanText(v, max) { return typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : ''; }
+function validateReply(b) {
+  if (!b || typeof b !== 'object') return null;
+  const d = typeof b.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.date) && !isNaN(Date.parse(b.date + 'T00:00:00Z')) ? b.date : '';
+  const t = typeof b.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(b.time) ? b.time : '';
+  if (!d || !t) return null;
+  const items = Array.isArray(b.items) ? b.items.slice(0, 8).map((x) => cleanText(x, 30)).filter(Boolean) : [];
+  return { date: d, time: t, items, repliedAt: Date.now() };
+}
 function boxMessages(box) {
   return store.all().filter((o) => o.mailboxId === box.id && o.status === 'paid').sort((a, b) => b.paidAt - a.paidAt);
 }
@@ -198,6 +210,7 @@ function rateLimited(ip, max, windowMs) {
   return false;
 }
 setInterval(() => { const now = Date.now(); hits.forEach((arr, ip) => { if (!arr.some((t) => now - t < 3600e3)) hits.delete(ip); }); }, 600e3).unref();
+
 // Wrong admin keys are counted per IP so the key cannot be guessed by trying again and again.
 const adminFails = new Map();
 function adminBlocked(ip) {
@@ -493,6 +506,44 @@ async function handle(req, res) {
     return send(res, 200, { ok: true });
   }
 
+  /* ---------- date invitations ---------- */
+  if (m === 'POST' && p === '/api/dates') {
+    if (rateLimited(clientIp(req) + ':dt', 8, 10 * 60 * 1000)) return send(res, 429, { error: 'Хэт олон хүсэлт илгээлээ. Түр хүлээгээд дахин оролдоно уу.' });
+    let body;
+    try { body = await readJson(req, 4096); } catch (e) { return send(res, e.status || 400, { error: 'Хүсэлт буруу байна.' }); }
+    if (dates.all().length >= DATE_MAX) return send(res, 429, { error: 'Одоогоор шинэ санал нэмэх боломжгүй байна.' });
+    const to = cleanText(body && body.to, 60) || 'Чамд';
+    const from = cleanText(body && body.from, 60) || 'Нэргүй';
+    const note = cleanText(body && body.note, 200) || 'Чамтай болзохыг хүсэж байна. Хэзээ завтай вэ?';
+    const id = crypto.randomBytes(6).toString('hex');
+    const ownerKey = crypto.randomBytes(16).toString('hex');
+    await dates.put({ id, cardId: ownerKey, to, from, note, reply: null, createdAt: Date.now() });
+    return send(res, 201, { id, ownerKey });
+  }
+  if (m === 'GET' && (mm = /^\/api\/dates\/([a-f0-9]{12})$/.exec(p))) {
+    const d = dates.get(mm[1]);
+    if (!d) return send(res, 404, { error: 'Санал олдсонгүй.' });
+    return send(res, 200, { to: d.to, from: d.from, note: d.note, reply: d.reply });
+  }
+  if (m === 'GET' && (mm = /^\/api\/dates\/owner\/([a-f0-9]{32})$/.exec(p))) {
+    const d = dates.getByCard(mm[1]);
+    if (!d) return send(res, 404, { error: 'Санал олдсонгүй.' });
+    return send(res, 200, { id: d.id, to: d.to, from: d.from, note: d.note, reply: d.reply, createdAt: d.createdAt });
+  }
+  if (m === 'POST' && (mm = /^\/api\/dates\/([a-f0-9]{12})\/reply$/.exec(p))) {
+    if (rateLimited(clientIp(req) + ':dr', 20, 10 * 60 * 1000)) return send(res, 429, { error: 'Хэт олон хүсэлт илгээлээ. Түр хүлээгээд дахин оролдоно уу.' });
+    const d = dates.get(mm[1]);
+    if (!d) return send(res, 404, { error: 'Санал олдсонгүй.' });
+    let body;
+    try { body = await readJson(req, 4096); } catch (e) { return send(res, e.status || 400, { error: 'Хүсэлт буруу байна.' }); }
+    if (d.reply) return send(res, 409, { error: 'Хариу өгөгдсөн байна.', reply: d.reply });
+    const reply = validateReply(body);
+    if (!reply) return send(res, 400, { error: 'Өдөр, цагаа сонгоно уу.' });
+    d.reply = reply;
+    await dates.put(d);
+    return send(res, 200, { ok: true, reply });
+  }
+
   if (m === 'GET' && p === '/api/admin/orders') {
     const ip = clientIp(req);
     if (adminBlocked(ip)) return send(res, 429, { error: 'Too many attempts' });
@@ -513,7 +564,7 @@ async function handle(req, res) {
   }
 
   if ((m === 'GET' || m === 'HEAD') && p === '/robots.txt') {
-    return send(res, 200, 'User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /inbox/\nDisallow: /c/\nDisallow: /m/\nDisallow: /api/\nSitemap: ' + originOf(req) + '/sitemap.xml\n', { 'Cache-Control': 'public, max-age=3600' });
+    return send(res, 200, 'User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /inbox/\nDisallow: /c/\nDisallow: /m/\nDisallow: /d/\nDisallow: /api/\nSitemap: ' + originOf(req) + '/sitemap.xml\n', { 'Cache-Control': 'public, max-age=3600' });
   }
   if ((m === 'GET' || m === 'HEAD') && p === '/sitemap.xml') {
     return send(res, 200, '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + originOf(req) + '/</loc></url></urlset>\n', { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
@@ -526,6 +577,7 @@ async function handle(req, res) {
       return serveStatic(res, 'mailbox.html', req, { TITLE: box ? box.name + '-д мэндчилгээ илгээх' : 'Сэтгэлийн шуудан' });
     }
     if (/^\/inbox\/[a-f0-9]{32}$/.test(p)) return serveStatic(res, 'inbox.html', req);
+    if (/^\/d\/([a-f0-9]{12}|[a-f0-9]{32})$/.test(p)) return serveStatic(res, 'date.html', req);
     if (p === '/admin') return serveStatic(res, 'admin.html', req);
     if (/^\/c\/[a-f0-9]{32}$/.test(p)) return serveStatic(res, 'card.html', req);
     if (p.startsWith('/api/')) return send(res, 404, { error: 'Not found' });
