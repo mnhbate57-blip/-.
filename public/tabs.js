@@ -68,6 +68,33 @@
   var form = $('date-form');
   if (!form) return;
   var busy = false;
+
+  // Two extra fields: where to meet and what to do. The sender types the choices, the guest picks from them.
+  var sty = document.createElement('style');
+  sty.textContent = '.opt-chips{display:flex;flex-wrap:wrap;gap:6px}.opt-chips button{font:inherit;font-size:.88rem;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}';
+  document.head.appendChild(sty);
+  function optField(id, label, hint, holder, chips) {
+    var f = el('div', 'field'), l = el('label', '', label); l.setAttribute('for', id);
+    var ta = el('textarea'); ta.id = id; ta.rows = 3; ta.maxLength = 300; ta.placeholder = holder;
+    f.appendChild(l); f.appendChild(ta); f.appendChild(el('span', 'note', hint));
+    var box = el('div', 'opt-chips');
+    chips.forEach(function (c) {
+      var b = el('button', '', c); b.type = 'button';
+      b.addEventListener('click', function () {
+        var name = c.replace(/^\S+\s/, ''), lines = ta.value.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
+        if (lines.indexOf(name) < 0 && lines.length < 8) lines.push(name);
+        ta.value = lines.join('\n');
+      });
+      box.appendChild(b);
+    });
+    f.appendChild(box);
+    return f;
+  }
+  var stEl = $('date-status');
+  stEl.parentNode.insertBefore(optField('dt-places', 'Хаана болзох вэ? Сонголтоо бич (заавал биш)', 'Мөр бүрд нэг газар. Хүлээн авагч нэгийг нь сонгоно.', 'Кафе\nЦэцэрлэгт хүрээлэн\nКино театр',
+    ['☕ Кафе', '🍽️ Ресторан', '🌳 Цэцэрлэгт хүрээлэн', '🎬 Кино театр', '🏞️ Байгаль', '🏠 Гэртээ']), stEl);
+  stEl.parentNode.insertBefore(optField('dt-acts', 'Юу хийх вэ? Сонголтоо бич (заавал биш)', 'Мөр бүрд нэг үйл ажиллагаа. Хүлээн авагч хэд ч сонгож болно.', 'Кино үзэх\nАлхах\nТоглоом тоглох',
+    ['🎬 Кино үзэх', '🚶 Алхах', '🎮 Тоглоом тоглох', '🎤 Караоке', '📸 Зураг авах', '🛍️ Дэлгүүр хэсэх']), stEl);
   form.addEventListener('submit', function (ev) {
     ev.preventDefault();
     var st = $('date-status');
@@ -75,7 +102,7 @@
     if (!to) { st.textContent = 'Хэнд илгээхээ бичнэ үү.'; st.className = 'status bad'; return; }
     if (busy) return;
     busy = true; $('date-btn').disabled = true; st.textContent = 'Үүсгэж байна…'; st.className = 'status';
-    fetch('/api/dates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: to, from: from, note: note }) })
+    fetch('/api/dates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: to, from: from, note: note, places: $('dt-places').value, activities: $('dt-acts').value }) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
       .then(function (r) {
         if (!r.ok) { st.textContent = (r.body && r.body.error) || 'Алдаа гарлаа.'; st.className = 'status bad'; return; }
@@ -89,7 +116,7 @@
     var out = $('date-result'), link = location.origin + '/d/' + b.id;
     out.textContent = ''; out.hidden = false;
     out.appendChild(el('b', '', 'Санал бэлэн боллоо ❤'));
-    out.appendChild(el('span', 'note', to + '-д доорх холбоосыг илгээнэ үү. Тэр өдөр, цаг, юу идэж уухаа сонгоно.'));
+    out.appendChild(el('span', 'note', to + '-д доорх холбоосыг илгээнэ үү. Тэр өдөр, цаг, газар, юу хийж идэж уухаа сонгоно.'));
     var row = el('div', 'linkbox'), inp = el('input'); inp.readOnly = true; inp.value = link; inp.setAttribute('aria-label', 'Илгээх холбоос');
     var note = el('div', 'status'); note.setAttribute('role', 'status');
     var cp = el('button', 'btn', 'Хуулах'); cp.type = 'button';
