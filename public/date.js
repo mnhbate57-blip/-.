@@ -30,7 +30,7 @@
   document.head.appendChild(st);
 
   var bg = window.FX ? FX.bg() : null;
-  if (window.FX) FX.button();
+  if (window.FX) { FX.button(); FX.music(); }
   function snd(n) { if (window.FX) FX.play(n); }
   function note(i) { if (window.FX) FX.note(i); }
 
@@ -60,6 +60,7 @@
     document.body.appendChild(box);
     setTimeout(function () { box.remove(); }, 6000);
   }
+  function extras(r) { return (r.todo || []).concat(r.items || []).join(' • '); }
   function ics(d, r) {
     var s = r.date.replace(/-/g, '') + 'T' + r.time.replace(':', '') + '00';
     var end = new Date(r.date + 'T' + r.time + ':00'); end.setHours(end.getHours() + 2);
@@ -67,16 +68,16 @@
     var esc = function (t) { return String(t).replace(/[\;,]/g, '\\$&').replace(/\n/g, '\\n'); };
     return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Setgeliin shuudan//MN', 'BEGIN:VEVENT', 'UID:' + id + '@setgeliin-shuudan',
       'DTSTAMP:' + new Date().toISOString().replace(/[-:]|\.\d{3}/g, ''), 'DTSTART:' + s, 'DTEND:' + e,
-      'SUMMARY:' + esc('Болзоо: ' + d.from + ' ♥ ' + d.to), 'DESCRIPTION:' + esc(r.items.join(' • ')), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+      'SUMMARY:' + esc('Болзоо: ' + d.from + ' ♥ ' + d.to), 'LOCATION:' + esc(r.place || ''), 'DESCRIPTION:' + esc(extras(r)), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   }
   function gcal(d, r) {
     var start = new Date(r.date + 'T' + r.time + ':00'), end = new Date(start.getTime() + 2 * 3600 * 1000);
     var f = function (x) { return x.getFullYear() + pad(x.getMonth() + 1) + pad(x.getDate()) + 'T' + pad(x.getHours()) + pad(x.getMinutes()) + '00'; };
     return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('Болзоо: ' + d.from + ' ♥ ' + d.to) +
-      '&dates=' + f(start) + '/' + f(end) + '&details=' + encodeURIComponent(r.items.join(' • '));
+      '&dates=' + f(start) + '/' + f(end) + '&location=' + encodeURIComponent(r.place || '') + '&details=' + encodeURIComponent(extras(r));
   }
   function summaryText(d, r) {
-    return 'Болзоо товлогдлоо ❤\n' + niceDate(r.date) + ' · ' + r.time + (r.items.length ? '\n' + r.items.join(' • ') : '') + '\n' + d.from + ' ♥ ' + d.to;
+    return 'Болзоо товлогдлоо ❤\n' + niceDate(r.date) + ' · ' + r.time + (r.place ? '\n📍 ' + r.place : '') + (extras(r) ? '\n' + extras(r) : '') + '\n' + d.from + ' ♥ ' + d.to;
   }
 
   function result(d, r) {
@@ -87,7 +88,8 @@
     app.appendChild(el('h2', '', isOwner ? d.to + ' хариу өглөө ❤' : 'Болзоо товлогдлоо ❤'));
     var sum = el('div', 'dt-sum');
     sum.appendChild(el('b', '', niceDate(r.date) + ' · ' + r.time));
-    if (r.items.length) sum.appendChild(el('span', '', r.items.join(' • ')));
+    if (r.place) sum.appendChild(el('span', '', '📍 ' + r.place));
+    if (extras(r)) sum.appendChild(el('span', '', extras(r)));
     sum.appendChild(el('span', 'note', d.from + ' ♥ ' + d.to));
     app.appendChild(sum);
     var note = el('div', 'status', isOwner ? '' : 'Хариу илгээгчид очлоо.');
@@ -108,30 +110,47 @@
 
   /* ---- guest steps ---- */
   function guest(d) {
-    var pick = { date: '', time: '', items: [] };
+    var pick = { date: '', time: '', place: '', todo: [], items: [] };
+    var flow = [], at = 0;
+    function go(n) { at = n; flow[n](); }
     function head(title, emoji) { clear(); app.appendChild(el('div', 'dt-hero', emoji || '💌')); app.appendChild(el('p', 'dt-pair', d.from + ' ♥ ' + d.to)); app.appendChild(el('h2', '', title)); }
-    function nav(back, nextText, next, status) {
+    function nav(nextText, next, status) {
       var row = el('div', 'dt-row');
-      if (back) row.appendChild(button('← Буцах', 'ghost', back));
+      if (at > 0) row.appendChild(button('← Буцах', 'ghost', function () { go(at - 1); }));
       row.appendChild(button(nextText, '', function () { snd('next'); next(); }));
       app.appendChild(status); app.appendChild(row);
     }
     function statusEl() { var s = el('div', 'status'); s.setAttribute('role', 'status'); return s; }
+    function bad(s, t) { s.textContent = t; s.className = 'status bad'; }
+    // A row of chips. single: one choice; otherwise several.
+    function chipsFor(list, single, get, set) {
+      var box = el('div', 'dt-chips'), btns = [];
+      list.forEach(function (it, n) {
+        var b = el('button', 'dt-chip', it); b.type = 'button'; b.setAttribute('aria-pressed', get(it) ? 'true' : 'false');
+        b.addEventListener('click', function () {
+          set(it);
+          if (single) btns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+          else b.setAttribute('aria-pressed', get(it) ? 'true' : 'false');
+          note(n);
+        });
+        btns.push(b); box.appendChild(b);
+      });
+      return box;
+    }
 
     function intro() {
       head('Болзооны санал');
       app.appendChild(el('p', '', d.note));
-      var s = statusEl();
-      nav(null, 'Үргэлжлүүлэх', stepDate, s);
+      nav('Үргэлжлүүлэх', function () { go(1); }, statusEl());
     }
     function stepDate() {
       head('Хэзээ завтай вэ?', '📅');
       var inp = el('input'); inp.type = 'date'; inp.min = today(); inp.value = pick.date; inp.setAttribute('aria-label', 'Болзох өдөр'); inp.addEventListener('change', function () { snd('pick'); });
       var w = el('div', 'dt-row'); w.appendChild(inp); app.appendChild(w);
       var s = statusEl();
-      nav(intro, 'Үргэлжлүүлэх', function () {
-        if (!inp.value) { s.textContent = 'Өдрөө сонгоно уу.'; s.className = 'status bad'; return; }
-        pick.date = inp.value; stepTime();
+      nav('Үргэлжлүүлэх', function () {
+        if (!inp.value) return bad(s, 'Өдрөө сонгоно уу.');
+        pick.date = inp.value; go(at + 1);
       }, s);
     }
     function stepTime() {
@@ -149,10 +168,28 @@
       app.appendChild(el('span', 'note', 'Эсвэл өөр цаг (цаг, минутаар)'));
       var w = el('div', 'dt-row'); w.appendChild(other); app.appendChild(w);
       var s = statusEl();
-      nav(stepDate, 'Үргэлжлүүлэх', function () {
-        if (!pick.time) { s.textContent = 'Цагаа сонгоно уу.'; s.className = 'status bad'; return; }
-        stepItems();
+      nav('Үргэлжлүүлэх', function () {
+        if (!pick.time) return bad(s, 'Цагаа сонгоно уу.');
+        go(at + 1);
       }, s);
+    }
+    function stepPlace() {
+      head('Хаана уулзах вэ?', '📍');
+      app.appendChild(chipsFor(d.places, true, function (it) { return pick.place === it; }, function (it) { pick.place = it; }));
+      var s = statusEl();
+      nav('Үргэлжлүүлэх', function () {
+        if (!pick.place) return bad(s, 'Газраа сонгоно уу.');
+        go(at + 1);
+      }, s);
+    }
+    function stepTodo() {
+      head('Юу хийх вэ?', '🎯');
+      app.appendChild(el('span', 'note', 'Хэд ч сонгож болно'));
+      app.appendChild(chipsFor(d.activities, false, function (it) { return pick.todo.indexOf(it) >= 0; }, function (it) {
+        var i = pick.todo.indexOf(it);
+        if (i >= 0) pick.todo.splice(i, 1); else if (pick.todo.length < 8) pick.todo.push(it);
+      }));
+      nav('Үргэлжлүүлэх', function () { go(at + 1); }, statusEl());
     }
     function stepItems() {
       head('Юу идэж, уух вэ?', '🍽️');
@@ -170,17 +207,22 @@
       });
       app.appendChild(chips);
       var s = statusEl(), busy = false;
-      nav(stepTime, 'Болзьё ✨', function () {
+      nav('Болзьё ✨', function () {
         if (busy) return; busy = true; s.textContent = 'Илгээж байна…'; s.className = 'status';
-        api('POST', '/api/dates/' + id + '/reply', { date: pick.date, time: pick.time, items: pick.items }).then(function (r) {
+        api('POST', '/api/dates/' + id + '/reply', { date: pick.date, time: pick.time, place: pick.place, todo: pick.todo, items: pick.items }).then(function (r) {
           busy = false;
           if (r.ok) return result(d, r.body.reply);
           if (r.status === 409 && r.body.reply) return result(d, r.body.reply);
-          s.textContent = r.body.error || 'Илгээж чадсангүй.'; s.className = 'status bad';
-        }).catch(function () { busy = false; s.textContent = 'Сервертэй холбогдож чадсангүй.'; s.className = 'status bad'; });
+          bad(s, r.body.error || 'Илгээж чадсангүй.');
+        }).catch(function () { busy = false; bad(s, 'Сервертэй холбогдож чадсангүй.'); });
       }, s);
     }
-    intro();
+    // The place and activity steps appear only when the sender offered choices.
+    flow = [intro, stepDate, stepTime];
+    if (d.places && d.places.length) flow.push(stepPlace);
+    if (d.activities && d.activities.length) flow.push(stepTodo);
+    flow.push(stepItems);
+    go(0);
   }
 
   /* ---- sender view ---- */
