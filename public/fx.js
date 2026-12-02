@@ -26,7 +26,7 @@
   }
   function freq(semi) { return 523.25 * Math.pow(2, semi / 12); }
   // One soft bell / music-box note.
-  function tone(c, semi, at, dur, type, vol) {
+  function tone(c, semi, at, dur, type, vol, dest) {
     var t = c.currentTime + at, o = c.createOscillator(), o2 = c.createOscillator(), gn = c.createGain();
     o.type = type || 'triangle'; o.frequency.value = freq(semi);
     o2.type = 'sine'; o2.frequency.value = freq(semi) * 2;
@@ -34,7 +34,7 @@
     gn.gain.exponentialRampToValueAtTime(vol || 0.22, t + 0.012);
     gn.gain.exponentialRampToValueAtTime(0.0001, t + (dur || 0.5));
     var g2 = c.createGain(); g2.gain.value = 0.25;
-    o.connect(gn); o2.connect(g2); g2.connect(gn); gn.connect(master);
+    o.connect(gn); o2.connect(g2); g2.connect(gn); gn.connect(dest || master);
     o.start(t); o2.start(t); o.stop(t + (dur || 0.5) + 0.05); o2.stop(t + (dur || 0.5) + 0.05);
   }
   function seq(c, notes, step, type, dur, vol, base) {
@@ -71,6 +71,65 @@
     });
   }
   function note(i) { return run(function (c) { tone(c, PENTA[Math.abs(i) % PENTA.length], 0, 0.5, 'triangle', 0.2); }); }
+
+  /* Romantic background tune: C G Am Em F C F G, soft music-box arpeggio, a slow bell melody and a warm bass. It loops until muted. */
+  var CH = [
+    { t: [-12, -8, -5, 0], b: -24, m: [4, 7] },
+    { t: [-17, -13, -10, -5], b: -29, m: [7, 2] },
+    { t: [-15, -12, -8, -3], b: -27, m: [4, 0] },
+    { t: [-20, -17, -13, -8], b: -32, m: [2, -1] },
+    { t: [-19, -15, -12, -7], b: -31, m: [0, 5] },
+    { t: [-12, -8, -5, 0], b: -24, m: [4, 7] },
+    { t: [-19, -15, -12, -7], b: -31, m: [5, 9] },
+    { t: [-17, -13, -10, -5], b: -29, m: [7, 2] }
+  ];
+  var ARP = [0, 1, 2, 3, 2, 1, 2, 1], EIGHTH = 0.4;
+  var mus = { want: false, timer: null, gain: null, at: 0, step: 0 };
+  function musicTick() {
+    var c = ctx;
+    if (!c || !mus.gain || c.state !== 'running') return;
+    if (mus.at < c.currentTime) mus.at = c.currentTime + 0.05;
+    while (mus.at < c.currentTime + 1.2) {
+      var ch = CH[Math.floor(mus.step / 8) % CH.length], k = mus.step % 8, rel = mus.at - c.currentTime;
+      tone(c, ch.t[ARP[k]], rel, 0.9, 'triangle', 0.07, mus.gain);
+      if (k === 0) tone(c, ch.b, rel, 3.0, 'sine', 0.12, mus.gain);
+      if (k === 2 || k === 6) tone(c, ch.m[k === 2 ? 0 : 1], rel, 1.6, 'sine', 0.1, mus.gain);
+      mus.at += EIGHTH; mus.step++;
+    }
+  }
+  function musicStart() {
+    mus.want = true;
+    if (mus.timer || !on()) return Promise.resolve(false);
+    return run(function (c) {
+      if (mus.timer) return;
+      mus.gain = c.createGain(); mus.gain.gain.setValueAtTime(0.0001, c.currentTime);
+      mus.gain.gain.linearRampToValueAtTime(0.9, c.currentTime + 2.5);
+      mus.gain.connect(master);
+      mus.at = c.currentTime + 0.1;
+      musicTick(); mus.timer = setInterval(musicTick, 250);
+    });
+  }
+  function musicStop() {
+    if (mus.timer) { clearInterval(mus.timer); mus.timer = null; }
+    if (mus.gain && ctx) {
+      var gn = mus.gain; mus.gain = null;
+      try { gn.gain.cancelScheduledValues(ctx.currentTime); gn.gain.setValueAtTime(gn.gain.value, ctx.currentTime); gn.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.5); } catch (e) {}
+      setTimeout(function () { try { gn.disconnect(); } catch (e) {} }, 800);
+    }
+  }
+  // The tune only needs to pause while the page is hidden.
+  document.addEventListener('visibilitychange', function () {
+    if (!ctx || !mus.timer) return;
+    try { if (document.hidden) ctx.suspend(); else ctx.resume(); } catch (e) {}
+  });
+  // Starts the tune on the first tap anywhere (phones need a tap before any sound).
+  function music() {
+    musicStart().then(function (ok) {
+      if (ok) return;
+      var again = function () { document.removeEventListener('pointerdown', again, true); musicStart(); };
+      document.addEventListener('pointerdown', again, true);
+    });
+  }
 
   var css = '.fx-bg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}' +
     '.fx-sky{position:absolute;inset:0;opacity:0;transition:opacity 1s ease}' +
@@ -159,10 +218,10 @@
     style();
     var b = document.createElement('button'); b.type = 'button'; b.className = 'fx-snd';
     function paint() { b.textContent = on() ? '🔊' : '🔇'; b.setAttribute('aria-label', on() ? 'Дууг хаах' : 'Дууг нээх'); }
-    b.addEventListener('click', function () { setOn(!on()); paint(); if (on()) play('pick'); });
+    b.addEventListener('click', function () { setOn(!on()); paint(); if (on()) { play('pick'); if (mus.want) musicStart(); } else musicStop(); });
     paint(); document.body.appendChild(b);
     return b;
   }
 
-  g.FX = { play: play, note: note, bg: bg, button: button, enabled: on };
+  g.FX = { play: play, note: note, bg: bg, button: button, enabled: on, music: music, stopMusic: function () { mus.want = false; musicStop(); } };
 })(window);
