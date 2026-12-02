@@ -26,13 +26,32 @@ const MAILBOX_MAX_MESSAGES = 500;
 const dates = createStore(path.join(path.dirname(config.dataFile), 'dates.json'));
 const DATE_MAX = 20000;
 function cleanText(v, max) { return typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : ''; }
-function validateReply(b) {
+// A list typed by the sender (one choice per line, or comma separated): trimmed, no repeats.
+function cleanList(v, max, len) {
+  const arr = Array.isArray(v) ? v : (typeof v === 'string' ? v.split(/[\n,;]+/) : []);
+  const out = [];
+  for (const x of arr) {
+    const t = cleanText(x, len);
+    if (t && !out.includes(t)) out.push(t);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+function validateReply(b, rec) {
   if (!b || typeof b !== 'object') return null;
   const d = typeof b.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.date) && !isNaN(Date.parse(b.date + 'T00:00:00Z')) ? b.date : '';
   const t = typeof b.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(b.time) ? b.time : '';
   if (!d || !t) return null;
   const items = Array.isArray(b.items) ? b.items.slice(0, 8).map((x) => cleanText(x, 30)).filter(Boolean) : [];
-  return { date: d, time: t, items, repliedAt: Date.now() };
+  // Place and activities can only be picked from what the sender offered.
+  const places = (rec && rec.places) || [], acts = (rec && rec.activities) || [];
+  let place = '';
+  if (places.length) {
+    place = cleanText(b.place, 40);
+    if (!places.includes(place)) return null;
+  }
+  const todo = Array.isArray(b.todo) ? b.todo.slice(0, 8).map((x) => cleanText(x, 40)).filter((x) => acts.includes(x)) : [];
+  return { date: d, time: t, place, todo, items, repliedAt: Date.now() };
 }
 function boxMessages(box) {
   return store.all().filter((o) => o.mailboxId === box.id && o.status === 'paid').sort((a, b) => b.paidAt - a.paidAt);
@@ -515,20 +534,22 @@ async function handle(req, res) {
     const to = cleanText(body && body.to, 60) || 'Чамд';
     const from = cleanText(body && body.from, 60) || 'Нэргүй';
     const note = cleanText(body && body.note, 200) || 'Чамтай болзохыг хүсэж байна. Хэзээ завтай вэ?';
+    const places = cleanList(body && body.places, 8, 40);
+    const activities = cleanList(body && body.activities, 8, 40);
     const id = crypto.randomBytes(6).toString('hex');
     const ownerKey = crypto.randomBytes(16).toString('hex');
-    await dates.put({ id, cardId: ownerKey, to, from, note, reply: null, createdAt: Date.now() });
+    await dates.put({ id, cardId: ownerKey, to, from, note, places, activities, reply: null, createdAt: Date.now() });
     return send(res, 201, { id, ownerKey });
   }
   if (m === 'GET' && (mm = /^\/api\/dates\/([a-f0-9]{12})$/.exec(p))) {
     const d = dates.get(mm[1]);
     if (!d) return send(res, 404, { error: 'Санал олдсонгүй.' });
-    return send(res, 200, { to: d.to, from: d.from, note: d.note, reply: d.reply });
+    return send(res, 200, { to: d.to, from: d.from, note: d.note, places: d.places || [], activities: d.activities || [], reply: d.reply });
   }
   if (m === 'GET' && (mm = /^\/api\/dates\/owner\/([a-f0-9]{32})$/.exec(p))) {
     const d = dates.getByCard(mm[1]);
     if (!d) return send(res, 404, { error: 'Санал олдсонгүй.' });
-    return send(res, 200, { id: d.id, to: d.to, from: d.from, note: d.note, reply: d.reply, createdAt: d.createdAt });
+    return send(res, 200, { id: d.id, to: d.to, from: d.from, note: d.note, places: d.places || [], activities: d.activities || [], reply: d.reply, createdAt: d.createdAt });
   }
   if (m === 'POST' && (mm = /^\/api\/dates\/([a-f0-9]{12})\/reply$/.exec(p))) {
     if (rateLimited(clientIp(req) + ':dr', 20, 10 * 60 * 1000)) return send(res, 429, { error: 'Хэт олон хүсэлт илгээлээ. Түр хүлээгээд дахин оролдоно уу.' });
@@ -537,8 +558,8 @@ async function handle(req, res) {
     let body;
     try { body = await readJson(req, 4096); } catch (e) { return send(res, e.status || 400, { error: 'Хүсэлт буруу байна.' }); }
     if (d.reply) return send(res, 409, { error: 'Хариу өгөгдсөн байна.', reply: d.reply });
-    const reply = validateReply(body);
-    if (!reply) return send(res, 400, { error: 'Өдөр, цагаа сонгоно уу.' });
+    const reply = validateReply(body, d);
+    if (!reply) return send(res, 400, { error: 'Өдөр, цаг, газраа сонгоно уу.' });
     d.reply = reply;
     await dates.put(d);
     return send(res, 200, { ok: true, reply });
