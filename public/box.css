@@ -31,3 +31,30 @@
 .claim summary { cursor: pointer; font-weight: 700; color: var(--muted); }
 .claim[open] summary { margin-bottom: 10px; }
 .claim .linkbox { margin-top: 8px; }
+
+/* v2 polish */
+.box-promo { border-radius: 24px; }
+.box-form { background: color-mix(in srgb, var(--surface) 70%, transparent); border: 1.5px solid var(--line); border-radius: 999px; padding: 6px; gap: 6px; flex-wrap: nowrap; transition: box-shadow .2s ease, border-color .2s ease; }
+.box-form:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--ring); }
+.box-form input[type="text"] { border: 0; background: transparent; box-shadow: none !important; min-width: 0; padding: 10px 14px; }
+.box-form .btn { flex: none; padding: 11px 20px; }
+@media (max-width: 340px) { .box-form { border-radius: 24px; flex-wrap: wrap; } .box-form .btn { width: 100%; } }
+.mb-head { padding: 8px 4px 0; gap: 8px; }
+.mb-head h1 { background: linear-gradient(120deg, var(--fg) 20%, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; letter-spacing: -.02em; }
+.mb-head .eyebrow::before { content: "📮 "; letter-spacing: 0; }
+.linkbox { background: color-mix(in srgb, var(--surface) 70%, transparent); border: 1.5px solid var(--line); border-radius: 999px; padding: 6px; gap: 6px; flex-wrap: nowrap; }
+.linkbox input[type="text"] { border: 0; background: transparent; box-shadow: none !important; min-width: 0; padding: 10px 14px; text-overflow: ellipsis; }
+.linkbox .btn { flex: none; padding: 10px 18px; }
+.story-box img { border-radius: 20px; box-shadow: 0 18px 36px -10px rgba(120,30,70,.4); }
+.msgs { gap: 22px; }
+.msg-item { padding: 12px; border-radius: 26px; background: color-mix(in srgb, var(--soft) 55%, transparent); border: 1px solid var(--line); }
+.badge-new { background: var(--grad); box-shadow: 0 4px 10px -3px color-mix(in srgb, var(--accent) 60%, transparent); }
+.empty { border-radius: 22px; padding: 36px 16px; }
+.empty b::before { content: "💌"; display: block; font-size: 2.2rem; margin-bottom: 6px; }
+.steps { gap: 6px; } .steps li::marker { color: var(--accent); font-weight: 800; }
+.key-details summary, .claim summary { list-style: none; display: flex; align-items: center; gap: 8px; }
+.claim summary::before { content: "🔑"; }
+.claim summary::after, .key-details summary::after { content: "▾"; margin-left: auto; transition: transform .2s ease; }
+.claim[open] summary::after, .key-details[open] summary::after { transform: rotate(180deg); }
+.claim summary::-webkit-details-marker { display: none; }
+.sent-actions { gap: 10px; }
