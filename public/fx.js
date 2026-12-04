@@ -131,21 +131,45 @@
     });
   }
 
-  var css = '.fx-bg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}' +
-    '.fx-sky{position:absolute;inset:0;opacity:0;transition:opacity 1s ease}' +
-    '.fx-sky.on{opacity:1}' +
-    '.fx-sky.s-default{background:linear-gradient(160deg,var(--bg),var(--soft))}' +
-    '.fx-sky.s-morning{background:linear-gradient(160deg,#fff3d6,#ffd8c8 60%,#ffc9dc)}' +
-    '.fx-sky.s-day{background:linear-gradient(160deg,#dff1ff,#f4e3f7 60%,#ffd9e6)}' +
-    '.fx-sky.s-evening{background:linear-gradient(160deg,#ffd9b0,#f7a7c3 60%,#c58be0)}' +
-    '.fx-sky.s-night{background:linear-gradient(160deg,#121743,#3d2a6b 65%,#7a3a82)}' +
-    '.fx-star{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;opacity:0;animation:fxTw 3s ease-in-out infinite}' +
-    '.fx-night .fx-star{opacity:.9}' +
-    '@keyframes fxTw{0%,100%{transform:scale(.6);opacity:.25}50%{transform:scale(1.4);opacity:1}}' +
-    '.fx-fl{position:absolute;bottom:-50px;line-height:1;animation:fxRise linear infinite;will-change:transform}' +
-    '@keyframes fxRise{0%{transform:translate3d(0,0,0) rotate(0);opacity:0}10%{opacity:.8}90%{opacity:.8}100%{transform:translate3d(var(--sx,24px),-118vh,0) rotate(35deg);opacity:0}}' +
-    '@media (prefers-reduced-motion:reduce){.fx-fl{animation:none;bottom:auto;opacity:.35}.fx-star{animation:none}}' +
-    '.fx-snd{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:30;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-size:1.2rem;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)}';
+  var css = [
+    '.fx-bg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;--o1:#ff9fc2;--o2:#ffd6a8;--o3:#c7a6ff}',
+    '.fx-sky{position:absolute;inset:0;opacity:0;transition:opacity 1.2s ease}',
+    '.fx-sky.on{opacity:1}',
+    '.fx-sky.s-default{background:radial-gradient(60% 45% at 12% 8%,color-mix(in srgb,var(--accent) 20%,transparent),transparent 70%),radial-gradient(55% 45% at 92% 18%,rgba(255,200,150,.35),transparent 70%),radial-gradient(70% 50% at 50% 105%,rgba(160,130,230,.28),transparent 70%),linear-gradient(165deg,var(--bg),var(--soft))}',
+    '.fx-sky.s-morning{background:radial-gradient(55% 45% at 85% 6%,rgba(255,226,150,.85),transparent 70%),radial-gradient(60% 50% at 8% 40%,rgba(255,170,190,.5),transparent 70%),radial-gradient(70% 45% at 60% 108%,rgba(255,190,220,.7),transparent 70%),linear-gradient(165deg,#fff3d6,#ffd8c8 55%,#ffc4da)}',
+    '.fx-sky.s-day{background:radial-gradient(60% 45% at 15% 5%,rgba(150,210,255,.7),transparent 70%),radial-gradient(55% 45% at 90% 35%,rgba(255,190,225,.55),transparent 70%),radial-gradient(70% 45% at 40% 108%,rgba(255,210,225,.8),transparent 70%),linear-gradient(165deg,#d9efff,#f1e2f8 58%,#ffd6e6)}',
+    '.fx-sky.s-evening{background:radial-gradient(60% 45% at 50% 100%,rgba(255,170,90,.75),transparent 70%),radial-gradient(55% 45% at 5% 20%,rgba(255,120,170,.55),transparent 70%),radial-gradient(60% 50% at 95% 10%,rgba(150,100,225,.6),transparent 70%),linear-gradient(165deg,#ffd9b0,#f59ac0 55%,#b57ae0)}',
+    '.fx-sky.s-night{background:radial-gradient(55% 40% at 80% 6%,rgba(190,170,255,.28),transparent 70%),radial-gradient(60% 45% at 8% 70%,rgba(255,110,170,.22),transparent 70%),radial-gradient(70% 45% at 50% 108%,rgba(255,130,150,.28),transparent 70%),linear-gradient(165deg,#0e1240,#2f2263 60%,#6b3478)}',
+    '.fx-orb{position:absolute;border-radius:50%;filter:blur(46px);opacity:.55;mix-blend-mode:normal;animation:fxOrb 18s ease-in-out infinite alternate;transition:background 1.2s ease}',
+    '.fx-orb.a{width:320px;height:320px;left:-90px;top:6%;background:var(--o1)}',
+    '.fx-orb.b{width:280px;height:280px;right:-80px;top:38%;background:var(--o2);animation-duration:23s;animation-delay:-6s}',
+    '.fx-orb.c{width:300px;height:300px;left:22%;bottom:-120px;background:var(--o3);animation-duration:27s;animation-delay:-11s}',
+    '@keyframes fxOrb{0%{transform:translate3d(0,0,0) scale(1)}100%{transform:translate3d(40px,-50px,0) scale(1.18)}}',
+    '.fx-bg[data-sky=morning]{--o1:#ffc27a;--o2:#ff9fb8;--o3:#ffe39a}',
+    '.fx-bg[data-sky=day]{--o1:#8fd0ff;--o2:#ffb4d6;--o3:#c6b0ff}',
+    '.fx-bg[data-sky=evening]{--o1:#ff8a5c;--o2:#ff77aa;--o3:#a56cf0}',
+    '.fx-bg[data-sky=night]{--o1:#6a5cff;--o2:#ff5fa0;--o3:#3b6dff}',
+    '.fx-stars{position:absolute;inset:0;opacity:0;transition:opacity 1.4s ease}',
+    '.fx-night .fx-stars{opacity:1}',
+    '.fx-star{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 6px 1px rgba(255,255,255,.8);animation:fxTw 3s ease-in-out infinite}',
+    '.fx-star.big{width:5px;height:5px;box-shadow:0 0 10px 2px rgba(255,255,255,.9)}',
+    '@keyframes fxTw{0%,100%{transform:scale(.55);opacity:.2}50%{transform:scale(1.4);opacity:1}}',
+    '.fx-moon{position:absolute;right:9%;top:6%;width:64px;height:64px;border-radius:50%;opacity:0;transform:scale(.7);transition:opacity 1.4s ease,transform 1.4s ease;background:radial-gradient(circle at 36% 34%,#fffbe8,#ffeeb8 60%,#f3d89a);box-shadow:0 0 30px 10px rgba(255,240,200,.35),0 0 90px 36px rgba(255,220,170,.2)}',
+    '.fx-moon:after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 62% 62%,rgba(190,160,100,.28) 0 9%,transparent 10%),radial-gradient(circle at 32% 70%,rgba(190,160,100,.22) 0 6%,transparent 7%)}',
+    '.fx-night .fx-moon{opacity:1;transform:none}',
+    '.fx-fl{position:absolute;bottom:-50px;line-height:1;animation:fxRise linear infinite;will-change:transform;filter:drop-shadow(0 3px 6px rgba(120,30,70,.25))}',
+    '@keyframes fxRise{0%{transform:translate3d(0,0,0) rotate(0) scale(.8);opacity:0}10%{opacity:.8}50%{transform:translate3d(calc(var(--sx,24px) * -.4),-60vh,0) rotate(-12deg) scale(1)}90%{opacity:.8}100%{transform:translate3d(var(--sx,24px),-118vh,0) rotate(35deg) scale(1.1);opacity:0}}',
+    '@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fx-sky.s-default{background:radial-gradient(60% 45% at 12% 8%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%),radial-gradient(55% 45% at 92% 18%,rgba(140,110,230,.22),transparent 70%),radial-gradient(70% 50% at 50% 105%,rgba(240,102,143,.2),transparent 70%),linear-gradient(165deg,var(--bg),var(--soft))}',
+    ':root:not([data-theme=light]) .fx-sky.s-morning{background:radial-gradient(55% 45% at 85% 6%,rgba(255,190,110,.35),transparent 70%),radial-gradient(70% 45% at 40% 108%,rgba(255,110,160,.3),transparent 70%),linear-gradient(165deg,#2c1a26,#3e2230 55%,#4a2438)}',
+    ':root:not([data-theme=light]) .fx-sky.s-day{background:radial-gradient(60% 45% at 15% 5%,rgba(110,170,255,.3),transparent 70%),radial-gradient(70% 45% at 70% 108%,rgba(255,120,180,.25),transparent 70%),linear-gradient(165deg,#18202f,#2a2140 58%,#3a2040)}',
+    ':root:not([data-theme=light]) .fx-sky.s-evening{background:radial-gradient(60% 45% at 50% 100%,rgba(255,130,80,.4),transparent 70%),radial-gradient(60% 50% at 95% 10%,rgba(150,100,225,.35),transparent 70%),linear-gradient(165deg,#3a1d2c,#4e2142 55%,#37245c)}',
+    '.fx-orb{opacity:.3}.fx-stars{opacity:.45}.fx-night .fx-stars{opacity:1}}',
+    '@media (max-width:480px){.fx-orb{filter:blur(36px)}.fx-orb.a{width:240px;height:240px}.fx-orb.b{width:210px;height:210px}.fx-orb.c{width:230px;height:230px}.fx-moon{width:50px;height:50px}}',
+    '@media (prefers-reduced-motion:reduce){.fx-fl{animation:none;bottom:auto;opacity:.35}.fx-star,.fx-orb{animation:none}}',
+    '.fx-snd{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:30;width:44px;height:44px;border-radius:50%;border:1px solid color-mix(in srgb,var(--line) 70%,#fff);background:var(--surface);color:var(--fg);font-size:1.2rem;cursor:pointer;box-shadow:0 6px 18px rgba(120,30,70,.22),0 0 0 4px color-mix(in srgb,var(--accent) 10%,transparent);transition:transform .18s ease}',
+    '@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){.fx-snd{background:color-mix(in srgb,var(--surface) 70%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}}',
+    '.fx-snd:hover{transform:scale(1.08)}.fx-snd:active{transform:scale(.94)}'
+  ].join('');
   function style() {
     if (document.getElementById('fx-style')) return;
     var s = document.createElement('style'); s.id = 'fx-style'; s.textContent = css; document.head.appendChild(s);
@@ -161,12 +185,15 @@
     ['default', 'morning', 'day', 'evening', 'night'].forEach(function (n) {
       var d = document.createElement('div'); d.className = 'fx-sky s-' + n; layer.appendChild(d); skies[n] = d;
     });
-    for (var i = 0; i < 26; i++) {
-      var st = document.createElement('i'); st.className = 'fx-star';
-      st.style.left = Math.round(Math.random() * 100) + '%'; st.style.top = Math.round(Math.random() * 70) + '%';
-      st.style.animationDelay = (Math.random() * 3).toFixed(1) + 's';
-      layer.appendChild(st);
+    ['a', 'b', 'c'].forEach(function (n) { var o = document.createElement('div'); o.className = 'fx-orb ' + n; layer.appendChild(o); });
+    var stars = document.createElement('div'); stars.className = 'fx-stars'; layer.appendChild(stars);
+    for (var i = 0; i < 44; i++) {
+      var st = document.createElement('i'); st.className = 'fx-star' + (i % 7 === 0 ? ' big' : '');
+      st.style.left = Math.round(Math.random() * 100) + '%'; st.style.top = Math.round(Math.random() * 72) + '%';
+      st.style.animationDelay = (Math.random() * 3).toFixed(1) + 's'; st.style.animationDuration = (2.2 + Math.random() * 2.6).toFixed(1) + 's';
+      stars.appendChild(st);
     }
+    var moon = document.createElement('div'); moon.className = 'fx-moon'; layer.appendChild(moon);
     var box = document.createElement('div'); layer.appendChild(box);
     document.body.insertBefore(layer, document.body.firstChild);
     skies['default'].className += ' on';
@@ -174,7 +201,7 @@
     function setSky(n) {
       if (n === current) return;
       skies[current].classList.remove('on'); skies[n].classList.add('on'); current = n;
-      layer.classList.toggle('fx-night', n === 'night');
+      layer.classList.toggle('fx-night', n === 'night'); layer.setAttribute('data-sky', n);
     }
     function float(ch, opts) {
       var s = document.createElement('span'); s.className = 'fx-fl'; s.textContent = ch;
